@@ -1,0 +1,147 @@
+import csv 
+import pandas as pd 
+import matplotlib.pyplot as plt 
+def validate_positive(val): 
+    if val <= 0: 
+        raise ValueError("Value must be > 0") 
+    return val 
+def compute_emi(principal, rate, tenure_years): 
+    if rate == 0: 
+        return principal / (tenure_years * 12) 
+    monthly_rate = rate / (12 * 100) 
+    n = tenure_years * 12 
+    emi = principal * monthly_rate * (1 + monthly_rate)**n / ((1 + monthly_rate)**n - 1) 
+    return emi 
+class Loan: 
+    def __init__(self, principal, rate, tenure): 
+        validate_positive(principal) 
+        validate_positive(rate) 
+        validate_positive(tenure) 
+        self.principal = principal 
+        self.rate = rate 
+        self.tenure = tenure 
+        self.emi = compute_emi(principal, rate, tenure) 
+    def display(self): 
+        print("\n===== LOAN DETAILS =====") 
+        print(f"Principal: {self.principal}") 
+        print(f"Rate: {self.rate}%") 
+        print(f"Tenure: {self.tenure} years") 
+        print(f"EMI: {self.emi:.2f}") 
+class Prepayment: 
+    def __init__(self, loan, amount, month): 
+        self.loan = loan 
+ 
+        self.amount = amount 
+        self.month = month 
+    def apply(self): 
+        print(f"\nApplying prepayment of {self.amount} at month {self.month}") 
+        self.loan.principal -= self.amount 
+        self.loan.emi = compute_emi( 
+            self.loan.principal, 
+            self.loan.rate, 
+            self.loan.tenure 
+        ) 
+        print(f"New EMI: {self.loan.emi:.2f}") 
+def save_to_csv(loan, filename="loan_data.csv"): 
+    with open(filename, "w", newline="") as f: 
+        writer = csv.writer(f) 
+        writer.writerow(["Principal", "Rate", "Tenure", "EMI"]) 
+        writer.writerow([loan.principal, loan.rate, loan.tenure, loan.emi]) 
+    print("Saved to CSV") 
+def load_from_csv(filename="loan_data.csv"): 
+    with open(filename, "r") as f: 
+        reader = csv.reader(f) 
+        for row in reader: 
+            print(row) 
+def show_analysis(loan): 
+    months = loan.tenure * 12 
+    balance = loan.principal 
+    monthly_rate = loan.rate / (12 * 100) 
+    principal_paid = [] 
+    interest_paid = [] 
+    balance_list = [] 
+    total_principal = 0 
+    total_interest = 0 
+    for m in range(months): 
+        interest = balance * monthly_rate 
+        principal_component = loan.emi - interest 
+ 
+        if balance < loan.emi: 
+            principal_component = balance 
+            interest = balance * monthly_rate 
+        balance -= principal_component 
+        total_principal += principal_component 
+        total_interest += interest 
+        principal_paid.append(total_principal) 
+        interest_paid.append(total_interest) 
+        balance_list.append(balance) 
+    df = pd.DataFrame({ 
+        "Month": range(1, months + 1), 
+        "Total Principal Paid": principal_paid, 
+        "Total Interest Paid": interest_paid, 
+        "Remaining Balance": balance_list 
+    }) 
+    print("\nFirst 10 rows:") 
+    print(df.head(10)) 
+    plt.figure() 
+    plt.plot(df["Month"], df["Total Principal Paid"], label="Principal Paid") 
+    plt.plot(df["Month"], df["Total Interest Paid"], label="Interest Paid") 
+    plt.plot(df["Month"], df["Remaining Balance"], label="Balance") 
+    plt.xlabel("Month") 
+    plt.ylabel("Amount") 
+    plt.title("EMI Amortization Curve (FIXED)") 
+    plt.legend() 
+    plt.grid(True) 
+    plt.show() 
+loan = None 
+while True: 
+    print("\n===== EMI MASTER MENU =====") 
+    print("1. Create Loan") 
+    print("2. View Loan") 
+    print("3. Apply Prepayment") 
+    print("4. Save to CSV") 
+ 
+    print("5. Load from CSV") 
+    print("6. Show Analysis") 
+    print("7. Exit") 
+    try: 
+        choice = int(input("Enter choice: ")) 
+        if choice == 1: 
+            p = float(input("Principal: ")) 
+            r = float(input("Rate (%): ")) 
+            t = int(input("Tenure (years): ")) 
+            loan = Loan(p, r, t) 
+            print("Loan Created Successfully!") 
+        elif choice == 2: 
+            if loan: 
+                loan.display() 
+            else: 
+                print("No loan found") 
+        elif choice == 3: 
+            if loan: 
+                amt = float(input("Prepayment Amount: ")) 
+                m = int(input("Month: ")) 
+                pre = Prepayment(loan, amt, m) 
+                pre.apply() 
+            else: 
+                print("Create loan first") 
+        elif choice == 4: 
+            if loan: 
+                save_to_csv(loan) 
+            else: 
+                print("No loan to save") 
+        elif choice == 5: 
+            load_from_csv() 
+        elif choice == 6: 
+            if loan: 
+                show_analysis(loan) 
+ 
+            else: 
+                print("Create loan first") 
+        elif choice == 7: 
+            print("Exiting...") 
+            break 
+        else: 
+            print("Invalid choice") 
+    except Exception as e: 
+        print("Error:", e)
